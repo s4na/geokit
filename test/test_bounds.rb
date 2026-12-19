@@ -103,6 +103,20 @@ class BoundsTest < Test::Unit::TestCase #:nodoc: all
     end
   end
 
+  def test_rounding_at_the_date_line_keeps_points_just_inside_the_radius
+    cases = [
+      [[0, 173.134], [0, -100], :kms],
+      [[0, -173.134], [0, 100], :kms],
+      [[0.2524767632504319, 155], [7.58602615758592, -116.89611043226179], :nms]
+    ]
+    cases.each do |center, point, units|
+      radius = Geokit::LatLng.distance_between(center, point, units: units).next_float
+      bounds = Geokit::Bounds.from_point_and_radius(center, radius, units: units)
+
+      assert bounds.contains?(point), "Expected #{bounds} to contain #{point}"
+    end
+  end
+
   def test_flat_circle_uses_unwrapped_longitude_differences
     [180, -180].each do |lng|
       bounds = Geokit::Bounds.from_point_and_radius([0, lng], 5, units: :kms, formula: :flat)

@@ -131,6 +131,8 @@ module Geokit
         # atan2 avoids losing precision when this ratio is close to 1.
         cos_product = Math.cos(LatLng.deg2rad(south)) * Math.cos(LatLng.deg2rad(north))
         delta = LatLng.rad2deg(Math.atan2(Math.sin(angular_radius), Math.sqrt(cos_product)))
+        # Allow for rounding both the longitude difference and the strict bounds before wrapping.
+        delta += 360 * Float::EPSILON
         west, east = lng - delta, lng + delta
         west += 360 if west < -180
         east -= 360 if east > 180
