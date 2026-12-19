@@ -68,6 +68,57 @@ class BoundsTest < Test::Unit::TestCase #:nodoc: all
     assert !bounds.contains?(outside)
   end
 
+  def test_circle_extends_past_the_due_east_endpoint
+    center = Geokit::LatLng.new(35, 139)
+    inside = Geokit::LatLng.new(35.004933, 140.096864)
+    assert_operator center.distance_to(inside, units: :kms), :<, 100
+
+    bounds = Geokit::Bounds.from_point_and_radius(center, 100, units: :kms)
+    assert bounds.contains?(inside)
+    assert_false bounds.contains?([35, 140.1])
+  end
+
+  def test_flat_circle_uses_the_same_scale_as_flat_distance
+    center = Geokit::LatLng.new(35, 139)
+    inside = Geokit::LatLng.new(35.044948, 139)
+    options = {units: :kms, formula: :flat}
+    assert_operator center.distance_to(inside, options), :<, 5
+
+    bounds = Geokit::Bounds.from_point_and_radius(center, 5, options)
+    assert bounds.contains?(inside)
+  end
+
+  def test_circle_crossing_the_date_line_in_either_direction
+    [179.99, -179.99].each do |lng|
+      bounds = Geokit::Bounds.from_point_and_radius([0, lng], 5, units: :kms)
+      assert bounds.crosses_meridian?
+      assert bounds.contains?([0, -lng])
+      assert_false bounds.contains?([0, 0])
+    end
+  end
+
+  def test_flat_circle_uses_unwrapped_longitude_differences
+    [180, -180].each do |lng|
+      bounds = Geokit::Bounds.from_point_and_radius([0, lng], 5, units: :kms, formula: :flat)
+      assert bounds.contains?([0, lng])
+      assert_false bounds.contains?([0, -lng])
+    end
+  end
+
+  def test_circle_reaching_a_pole_spans_all_longitudes
+    bounds = Geokit::Bounds.from_point_and_radius([89.9, 0], 25, units: :kms)
+    assert bounds.contains?([89.9, 160])
+    assert_equal 90, bounds.ne.lat
+    assert_equal 360, bounds.to_span.lng
+  end
+
+  def test_zero_radius_preserves_the_center
+    [[45, 180], [90, 45]].each do |center|
+      bounds = Geokit::Bounds.from_point_and_radius(center, 0)
+      assert_equal [center, center], bounds.to_a
+    end
+  end
+
   def test_bounds_to_span
     sw = Geokit::LatLng.new(32, -96)
     ne = Geokit::LatLng.new(40, -70)

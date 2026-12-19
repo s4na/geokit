@@ -64,17 +64,28 @@ module Geokit
     end
 
     class <<self
-      # returns an instance of bounds which completely encompases the given
-      # circle
+      # Returns the bounding box of a circle, using the same units and
+      # distance formula as LatLng.distance_between.
       def from_point_and_radius(point, radius, options = {})
         point = LatLng.normalize(point)
-        p0 = point.endpoint(0, radius, options)
-        p90 = point.endpoint(90, radius, options)
-        p180 = point.endpoint(180, radius, options)
-        p270 = point.endpoint(270, radius, options)
-        sw = Geokit::LatLng.new(p180.lat, p270.lng)
-        ne = Geokit::LatLng.new(p0.lat, p90.lng)
-        Geokit::Bounds.new(sw, ne)
+        units = LatLng.get_units!(options)
+        lat, lng = point.lat.to_f, point.lng.to_f
+        radius = radius.to_f
+
+        if (options[:formula] || Geokit.default_formula) == :flat
+          # Flat distance uses coordinate differences without wrapping at the date line.
+          lat_delta = radius / LatLng.units_per_latitude_degree(units)
+          lng_delta = radius / LatLng.units_per_longitude_degree(lat, units)
+          return new(LatLng.new(lat - lat_delta, lng - lng_delta),
+                     LatLng.new(lat + lat_delta, lng + lng_delta))
+        end
+
+        angular_radius = radius / LatLng.units_sphere_multiplier(units)
+        lat_delta = LatLng.rad2deg(angular_radius)
+        south = [lat - lat_delta, -90].max
+        north = [lat + lat_delta, 90].min
+        west, east = spherical_longitude_bounds(lat, lng, angular_radius)
+        new(LatLng.new(south, west), LatLng.new(north, east))
       end
 
       # Takes two main combinations of arguments to create a bounds:
@@ -99,6 +110,23 @@ module Geokit
         thing_ll = Geokit::LatLng.normalize(thing)
         other_ll = Geokit::LatLng.normalize(other)
         Bounds.new(thing_ll, other_ll)
+      end
+
+      private
+
+      def spherical_longitude_bounds(lat, lng, angular_radius)
+        return [lng, lng] if angular_radius.zero?
+
+        latitude = LatLng.deg2rad(lat)
+        # A circle reaching either pole intersects every meridian.
+        return [-180, 180] if latitude.abs + angular_radius >= Math::PI / 2
+
+        # At the tangent meridian, sin(delta) * cos(latitude) = sin(angular_radius).
+        delta = LatLng.rad2deg(Math.asin(Math.sin(angular_radius) / Math.cos(latitude)))
+        west, east = lng - delta, lng + delta
+        west += 360 if west < -180
+        east -= 360 if east > 180
+        [west, east]
       end
     end
   end

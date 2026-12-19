@@ -1,3 +1,7 @@
+## Unreleased
+
+* Fix `Bounds.from_point_and_radius` excluding points inside spherical and flat circles, including searches across the date line and near the poles
+
 ## 1.16.1
 
 * Fixing tests and removing additional references to unavailable geocoder.
