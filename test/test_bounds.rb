@@ -126,10 +126,40 @@ class BoundsTest < Test::Unit::TestCase #:nodoc: all
     assert_false bounds.contains?([89, 180])
   end
 
+  def test_circle_includes_the_pole_it_reaches
+    [[89.9, 90], [-89.9, -90]].each do |lat, pole|
+      bounds = Geokit::Bounds.from_point_and_radius([lat, 0], 15, units: :kms)
+      assert bounds.contains?([pole, 180])
+      assert_false bounds.contains?([-pole, 0])
+    end
+  end
+
+  def test_circle_contains_its_eastern_limit_after_rounding
+    bounds = Geokit::Bounds.from_point_and_radius([0, 0], 10, units: :kms)
+    assert bounds.contains?([0, 0.08985074757836606])
+    assert_false bounds.contains?([0, 0.09])
+  end
+
+  def test_equatorial_circle_just_short_of_a_pole
+    radius = Math::PI * Geokit::LatLng.units_sphere_multiplier(:kms) / 2 - 0.001
+    bounds = Geokit::Bounds.from_point_and_radius([0, 0], radius, units: :kms)
+    assert bounds.contains?([0, 89.9999910104327])
+    assert_false bounds.contains?([0, 90])
+  end
+
+  def test_positive_radius_smaller_than_coordinate_precision_includes_center
+    %i[sphere flat].each do |formula|
+      center = [35, 139]
+      bounds = Geokit::Bounds.from_point_and_radius(center, 1e-14, units: :kms, formula: formula)
+      assert bounds.contains?(center)
+    end
+  end
+
   def test_zero_radius_preserves_the_center
     [[45, 180], [90, 45]].each do |center|
       bounds = Geokit::Bounds.from_point_and_radius(center, 0)
       assert_equal [center, center], bounds.to_a
+      assert_false bounds.contains?(center)
     end
   end
 
