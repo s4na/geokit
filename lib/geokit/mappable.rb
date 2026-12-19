@@ -53,25 +53,27 @@ module Geokit
       end
 
       def distance_between_sphere(from, to, units)
-        lat_sin = Math.sin(deg2rad(from.lat)) * Math.sin(deg2rad(to.lat))
-        lat_cos = Math.cos(deg2rad(from.lat)) * Math.cos(deg2rad(to.lat))
-        lng_cos = Math.cos(deg2rad(to.lng) - deg2rad(from.lng))
-        units_sphere_multiplier(units) * Math.acos(lat_sin + lat_cos * lng_cos)
-      rescue *math_error_classes
-        0.0
+        radius = units_sphere_multiplier(units)
+        from_lat = from.lat.to_f
+        to_lat = to.lat.to_f
+        lat_delta = deg2rad(to_lat - from_lat).abs
+        lng_delta = (to.lng.to_f - from.lng.to_f).abs
+        lng_delta = 360 - lng_delta if lng_delta > 180
+        return radius * lat_delta if lng_delta.zero? || from_lat.abs == 90 || to_lat.abs == 90
+
+        # The haversine retains precision for nearby points. At antipodes
+        # rounding can put it just above 1, outside the domain of asin.
+        lat_cos = Math.cos(deg2rad(from_lat)) * Math.cos(deg2rad(to_lat))
+        hav = Math.sin(lat_delta / 2)**2 + lat_cos * Math.sin(deg2rad(lng_delta) / 2)**2
+        angle = 2 * Math.asin(Math.sqrt(hav.clamp(0.0, 1.0)))
+        # Near antipodes, rounding must not shorten the meridional distance.
+        radius * [angle, lat_delta].max
       end
 
       def distance_between_flat(from, to, units)
         lat_length = units_per_latitude_degree(units) * (from.lat - to.lat)
-        lng_length = units_per_longitude_degree(from.lat, units) *
-                     (from.lng - to.lng)
+        lng_length = units_per_longitude_degree(from.lat, units) * (from.lng - to.lng)
         Math.sqrt(lat_length**2 + lng_length**2)
-      end
-
-      # Ruby 1.9 raises {Math::DomainError}, but it is not defined in Ruby 1.8
-      def math_error_classes
-        return [Errno::EDOM, Math::DomainError] if defined?(Math::DomainError)
-        [Errno::EDOM]
       end
 
       # Returns heading in degrees (0 is north, 90 is east, 180 is south, etc)
