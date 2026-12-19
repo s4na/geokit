@@ -34,6 +34,8 @@ module Geokit
       res = point.lat > @sw.lat && point.lat < @ne.lat
       if crosses_meridian?
         res &= point.lng < @ne.lng || point.lng > @sw.lng
+      elsif @sw.lng == -180 && @ne.lng == 180
+        res &= point.lng.between?(@sw.lng, @ne.lng)
       else
         res &= point.lng < @ne.lng && point.lng > @sw.lng
       end

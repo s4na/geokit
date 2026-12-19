@@ -40,6 +40,12 @@ class BoundsTest < Test::Unit::TestCase #:nodoc: all
     assert !@bounds.contains?(@loc_b)
   end
 
+  def test_partial_longitude_range_excludes_its_edges
+    bounds = Geokit::Bounds.normalize([10, 170], [20, 180])
+    assert_false bounds.contains?([15, 170])
+    assert_false bounds.contains?([15, 180])
+  end
+
   def test_point_inside_bounds_cross_meridian
     assert @cross_meridian.contains?(@inside_cm)
     assert @cross_meridian.contains?(@inside_cm_2)
@@ -110,6 +116,14 @@ class BoundsTest < Test::Unit::TestCase #:nodoc: all
     assert bounds.contains?([89.9, 160])
     assert_equal 90, bounds.ne.lat
     assert_equal 360, bounds.to_span.lng
+  end
+
+  def test_circle_reaching_a_pole_includes_both_date_line_longitudes
+    center = [89.9, 180]
+    bounds = Geokit::Bounds.from_point_and_radius(center, 15, units: :kms)
+    assert bounds.contains?(center)
+    assert bounds.contains?([89.9, -180])
+    assert_false bounds.contains?([89, 180])
   end
 
   def test_zero_radius_preserves_the_center
